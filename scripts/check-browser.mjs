@@ -7,8 +7,8 @@ const KEY = 'cleanframe.home.v1';
 const PRIMARY = ['stremio', 'netflix', 'disneyplus', 'youtube', 'appletv', 'primevideo', 'abciview', 'sbs', 'applemusic'];
 const IDS = ['IkWsFHtOY9.Stremio', 'org.tizen.netflix-app', 'MCmYXNxgcu.DisneyPlus', '9Ur5IzDKqV.TizenYouTube', 'com.samsung.tv.aria-video', 'org.tizen.primevideo', 'mWK87Xghap.ABCiview', 'OyE7OuxlUi.SBSOnDemand', 'org.tizen.apple.apple-music'];
 const NAMES = ['Stremio', 'Netflix', 'Disney+', 'YouTube', 'Apple TV', 'Prime Video', 'ABC iview', 'SBS On Demand', 'Apple Music'];
-// Fork: Art Mode, All apps, Samsung Home, Settings (Art Mode shows when the model cannot be told).
-const UTIL_COUNT = 4;
+// Fork: Art Mode, All apps, Sources, Samsung Home, Settings (Art Mode shows when the model cannot be told).
+const UTIL_COUNT = 5;
 const EXTRA = 'AbCdEf1234.FamilyApp', SPOTIFY = 'rJeHak5zRg.Spotify';
 const UNSAFE_NAME = 'Family <img src=x onerror="window.__catalogXss=1"> & TV';
 const CATALOG = IDS.map((id, i) => ({ id, name: NAMES[i], show: true, iconPath: '' })).concat([
@@ -476,18 +476,31 @@ try {
   await run('Fork: Art Mode only on The Frame; Samsung Home in the control row', async () => {
     const utilsOf = () => current.evaluate(() => [...document.querySelectorAll('#utils .u')].map(b => b.dataset.action));
     await page({ model: 'QE55Q80BATXXH', artApp: true });
-    check('Non-Frame model hides Art Mode even if the art app exists', same(await utilsOf(), ['util.apps', 'util.samsung', 'util.settings']), await utilsOf());
+    check('Non-Frame model hides Art Mode even if the art app exists', same(await utilsOf(), ['util.apps', 'util.sources', 'util.samsung', 'util.settings']), await utilsOf());
     await act('util.samsung'); await current.waitForFunction(() => __tv.calls.length > 0);
     check('Samsung Home opens Smart Hub', (await current.evaluate(() => __tv.calls.at(-1))).id === 'com.samsung.tv.csfs');
     await closePage();
     await page({ model: 'QE55LS03BAUXXN', artApp: false });
-    check('The Frame model keeps Art Mode', same(await utilsOf(), ['util.art', 'util.apps', 'util.samsung', 'util.settings']), await utilsOf());
+    check('The Frame model keeps Art Mode', same(await utilsOf(), ['util.art', 'util.apps', 'util.sources', 'util.samsung', 'util.settings']), await utilsOf());
     await closePage();
     await page({ model: 'SMART-TV', artApp: false });
     check('Unreadable model without the art app hides Art Mode', !(await utilsOf()).includes('util.art'), await utilsOf());
     await closePage();
     await page({ model: '', artApp: true });
     check('Unreadable model with the art app keeps Art Mode', (await utilsOf()).includes('util.art'), await utilsOf());
+  });
+  await run('Fork: Sources opens the HDMI inputs screen from the control row', async () => {
+    await page({ model: 'QE55Q80BATXXH', artApp: true });
+    await scene('home');
+    check('Sources control is present', (await current.evaluate(() => [...document.querySelectorAll('#utils .u')].map(b => b.dataset.action))).includes('util.sources'));
+    await act('util.sources');
+    await current.waitForFunction(() => ShoreQA.where().view === 'appearance' && ShoreQA.where().settingsGroup === 'inputs');
+    check('Sources opens the inputs screen directly', (await call('where')).settingsGroup === 'inputs');
+    await current.waitForFunction(() => !ShoreQA.state().catalog || true);
+    const inputs = await current.evaluate(() => ShoreQA.actions().filter(a => a.indexOf('input.') === 0));
+    check('Discovered HDMI inputs are listed', inputs.length >= 1, inputs);
+    await nav('back');
+    check('Back from Sources returns to Home', (await call('where')).view === 'home', await call('where'));
   });
   await run('Real catalogue and native launch boundary', async () => {
     await page(); await library();
