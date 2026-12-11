@@ -16,7 +16,6 @@ the repository is public. This follows the rules in the upstream `AGENTS.md`.
 | Expected Tizen version | 6.5 (2022 model year), above CleanFrame's 5.0 installation floor. Not yet read from the device. |
 | Computer | Linux, on the same network as the TV |
 | Developer Mode | Already enabled on the TV, Host PC IP = the Linux computer |
-| Existing sideloaded app | **Vetro**, installed earlier with **Apps2Samsung**; to be removed cleanly |
 | Signing tool | Apps2Samsung (provisions Samsung certificates itself, supports "Custom WGT File") |
 
 The upstream reference TV is a The Frame LS03D running Tizen 9.0. The Q80B is a different device; everything
@@ -72,15 +71,7 @@ python3 scripts/export-personal.py Du3XNYXC92
 First build on 2026-12-11: `CleanFrame-Du3XNYXC92-unsigned.wgt`, about 15.8 MB. Rebuilt from a fresh clone
 of the fork; `npm run check` passed.
 
-## Step 4 – Remove Vetro (on the TV, manual)
-
-1. Home button → **Apps** → the **gear icon** at the top right (App Settings).
-2. Select **Vetro** → **Delete** → confirm.
-3. Check that Vetro no longer appears under Apps.
-
-Status: _open – result to be recorded here._
-
-## Step 5 – Install CleanFrame with Apps2Samsung
+## Step 4 – Install CleanFrame with Apps2Samsung
 
 1. Computer and TV switched on, TV in Developer Mode (Host PC IP = this computer).
 2. Start Apps2Samsung (current version) and select the TV.
@@ -90,7 +81,7 @@ Status: _open – result to be recorded here._
 
 Status: _open._
 
-## Step 6 – Visual check on the TV
+## Step 5 – Visual check on the TV
 
 Check with the remote and record the results here:
 
