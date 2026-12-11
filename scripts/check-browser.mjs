@@ -453,6 +453,22 @@ try {
     await current.waitForSelector('[data-action="inputs.retry"]');
     check('Empty inventory is truthful', (await current.locator('#stage').innerText()).includes('No HDMI inputs were reported'));
   });
+  await run('Fork: startup drops Home shortcuts for apps that are not installed', async () => {
+    const installed = CATALOG.filter(a => !['IkWsFHtOY9.Stremio', 'mWK87Xghap.ABCiview', 'OyE7OuxlUi.SBSOnDemand'].includes(a.id));
+    await page({ catalog: installed });
+    await current.waitForFunction(() => ShoreQA.state().catalog.loaded);
+    const dock = (await stored()).dock;
+    check('Missing apps are removed from Home', !dock.includes('stremio') && !dock.includes('abciview') && !dock.includes('sbs'), dock);
+    check('Installed apps keep their order', same(dock, PRIMARY.filter(id => !['stremio', 'abciview', 'sbs'].includes(id))), dock);
+    await closePage();
+    await page({ catalog: CATALOG.filter(a => a.id === SPOTIFY || a.id === EXTRA) });
+    await current.waitForFunction(() => ShoreQA.state().catalog.loaded);
+    const fallback = (await stored()).dock;
+    check('Home falls back to installed apps when none of its shortcuts exist', fallback.length === 2 && fallback.includes(SPOTIFY) && fallback.includes(EXTRA), fallback);
+    await closePage();
+    await page({ catalogFailure: true });
+    check('A failed catalogue read leaves Home unchanged', same((await stored()).dock, PRIMARY), (await stored()).dock);
+  });
   await run('Real catalogue and native launch boundary', async () => {
     await page(); await library();
     const names = await current.locator('[data-action^="apps.open."] .label').allTextContents();
