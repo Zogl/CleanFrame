@@ -91,6 +91,30 @@ Check with the remote and record the results here:
 - [ ] An app (e.g. Netflix or YouTube) launches from CleanFrame
 - [ ] Settings → Samsung → Inputs: HDMI sources are discovered
 
+## Step 6 – Only link apps that are installed (2026-12-11)
+
+**Observed on the TV:** CleanFrame installed and opened, but Home showed shortcuts for apps that are not
+installed. Upstream's default Home is a fixed list from the reference owner (Stremio, Netflix, Disney+,
+YouTube, Apple TV, Prime Video, ABC iview, SBS On Demand, Apple Music). The installed-app list was only read
+when the Apps or Arrange screens were opened.
+
+**Change in `app/main.js`:**
+
+- On launch, CleanFrame now reads the installed-app list from the TV (`tizen.application.getAppsInfo`,
+  only when the Tizen API exists, so the browser preview is unchanged).
+- The first successful, non-empty result removes every Home shortcut and recent entry whose app is not
+  installed, keeps the order of the rest and saves the result (`pruneHome`).
+- If none of the Home shortcuts are installed, Home is filled with the first installed apps (up to nine),
+  in the TV adapter's ranking.
+- A failed or empty read changes nothing. The check runs once per launch and only from the Home view, so it
+  never edits the list while the Arrange editor is open.
+
+**Tests:** a new section in `scripts/check-browser.mjs` covers removal, order, the fallback and the failure
+case. `npm run check` and `CLEANFRAME_PUBLIC_FONTS=1 npm run check:browser` passed (425 checks). Chromium
+was run from the system Chrome because the Playwright download host was not reachable from the workspace.
+
+**To verify on the TV:** after updating, Home shows only installed apps.
+
 ## Deliberately not done
 
 - **No change to the native Home button or startup behaviour.** The helper in `scripts/native-home/` is tied

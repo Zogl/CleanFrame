@@ -33,7 +33,7 @@
     { id: '5', name: 'Every 5 minutes', min: 5 }, { id: '15', name: 'Every 15 minutes', min: 15 },
     { id: '60', name: 'Every hour', min: 60 }
   ];
-  var KEY = 'cleanframe.home.v1', storageOk = true, catalog = { loading: false, loaded: false, error: null, request: 0, revision: 0 };
+  var KEY = 'cleanframe.home.v1', pruneDue = true, storageOk = true, catalog = { loading: false, loaded: false, error: null, request: 0, revision: 0 };
   var QA = window.ShoreQA = { minuteMs: window.ShoreQA && window.ShoreQA.minuteMs || 60000 };
   var FONTS = {
     manrope: { name: 'Manrope', family: 'Manrope', display: 600, ui: 500, clock: 500 },
@@ -463,8 +463,21 @@
     S.press = id; S.lastLaunch = a.name;
     perform(a.name, function (done) { FrameDevice.launchApp(a.appId, done); });
   }
+  /* Fork: drop Home shortcuts whose app is not installed on this TV. Runs once per launch,
+     only from the Home view and only after a successful, non-empty catalogue read. */
+  function pruneHome(ranked) {
+    var h, r, c;
+    if (!ranked.length) return;
+    h = S.c.home.filter(function (id) { return ALPHA.indexOf(id) >= 0; });
+    r = S.c.recent.filter(function (id) { return ALPHA.indexOf(id) >= 0 && h.indexOf(id) < 0; });
+    if (!h.length) h = ranked.slice(0, CAP);
+    if (same(h, S.c.home) && same(r, S.c.recent)) return;
+    c = next(h, r);
+    if (h.indexOf(c.lastApp) < 0) c.lastApp = h[0];
+    if (write(c, 'Installed apps only')) { S.undo = []; ensureSel(); }
+  }
   function refreshCatalog() {
-    var request, oldFocus;
+    var request, oldFocus, ranked;
     if (catalog.loading) return;
     request = ++catalog.request; catalog.loading = true; catalog.error = null;
     FrameDevice.apps(function (err, entries) {
@@ -483,8 +496,10 @@
         a.name = PRIMARY.indexOf(id) >= 0 ? PRIMARY_APPS[PRIMARY.indexOf(id)].name : String(entry.name).slice(0, 160);
         ALPHA.push(id);
       });
+      ranked = ALPHA.slice();
       ALPHA.sort(function (a, b) { return app(a).name.toLowerCase().localeCompare(app(b).name.toLowerCase()); });
       catalog.loaded = true; catalog.error = null; catalog.revision++;
+      if (pruneDue && top().id === 'home') { pruneDue = false; pruneHome(ranked); }
       if (top().id === 'apps' && oldFocus && ALPHA.indexOf(oldFocus) >= 0) top().f.i = ALPHA.indexOf(oldFocus);
       norm(); render();
     });
@@ -1919,4 +1934,5 @@
   initialise();
   setLook({}, { transient: true, startup: true });
   norm(); render(); fit(); focusStage(); updateClock(); syncRotation();
+  if (window.tizen && window.tizen.application) refreshCatalog();
 })();
