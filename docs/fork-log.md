@@ -200,6 +200,43 @@ Restore the original values before ever uninstalling CleanFrame or changing its 
 Recon output and results will be recorded here by the Claude Code session on the PC (no IPs, DUID or other
 private values).
 
+### Stage A result (2026-12-11, on the PC) – native route not available on this TV
+
+**Tools:** Tizen Studio 6.1 CLI installed locally; `sdb` 4.2.25 (the version the setup guide notes worked on
+another Samsung where the newer build did not). `sdb connect` and `sdb devices` succeed; the TV reports
+`device  QE55Q80BATXXH`.
+
+**Device capability (`sdb capability`, no private values):** Tizen 6.5, product_version 4.0, `cpu_arch armv7`,
+`architecture 32`, `sdbd_version 2.2.31`, `sdbd_plugin_version 3.8.5_TV_REL`, `sdk_toolpath
+/home/owner/share/tmp/sdk_tools`, `profile_name tv`. Restrictive flags: `sdbd_rootperm disabled`,
+`intershell_support disabled`, `appcmd_support disabled`; `pkgcmd_debugmode enabled`,
+`netcoredbg_support enabled`, `multiuser_support enabled`.
+
+**`recon.sh` could not run.** `sdb push scripts/native-home/recon.sh /tmp/cf-recon.sh` is refused with
+`You cannot push files to this path` (no file is created). Plain `sdb shell <cmd>` returns `rc=0` but **no
+output at all** for every command tried (`id`, `echo hi`, `0 help`, `0 vconftool get db/appfw/home_appid`) —
+consistent with `intershell_support disabled`. So the vconf Home/autostart values cannot be read over the
+plain shell. Pushes to the SDK toolpath (`/home/owner/share/tmp/sdk_tools`) do work.
+
+**SDK-user route (`run.py`) is refused by sdbd.** Using a private adapted runner (model guard set to this TV,
+compiled-DLL push skipped) to run the read-only `inspect` mode, the `0 appinstall` package-name command
+transport returns shell `rc=1` with stderr `closed` and no reverse callback. No code runs as the SDK user
+through this route. This matches the earlier QE43NU7099 report (PR #8), where `0 help`/`id`/`vconftool`
+returned `closed` over the same route. (First attempt also hit this; a later retry found the TV asleep in
+Art Mode and off the network — the setup guide warns Art Mode/sleep drops SDB — and succeeded after the owner
+woke it, giving the `closed` result above.)
+
+**Conclusion.** On QE55Q80B / T-PTMDEUC-1722.1 / Tizen 6.5, neither the plain SDB shell nor the SDK-user
+injection transport can read (let alone write) the native Home/autostart settings. The helper's
+query/apply/restore all depend on this same transport, so **Step 8 (Home remap + autostart) is not achievable
+on this TV with the known no-root methods**; Vetro root was already ruled out above. No further native stages
+(B–D) are attempted.
+
+**Device state:** nothing was changed, installed, uninstalled, written or launched. No Home button, autostart
+or vconf write occurred. Two inert, never-executed helper copies (`cfhi-*.sh`) were staged by the failed
+`inspect` attempts in the SDK's own temporary toolpath; they run nothing and are cleared by normal SDK/device
+cleanup. All device-specific files (IP, SDB symlink, adapted runner) stay in ignored `.local/`.
+
 ## Step 8 – Home button and power-on (planned, not started)
 
 Requested: the remote's Home button should open CleanFrame, and CleanFrame should open when the TV starts.
