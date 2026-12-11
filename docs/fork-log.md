@@ -175,6 +175,31 @@ autostart. Vetro and CleanFrame are both MIT-licensed; no Vetro fork is needed b
 published. A QN90B (QE55QN90BATXXH, 2022, Tizen 6.5, firmware T-PTMDEUC-1720.7) reports custom-launcher mode
 working — same generation and almost the same firmware branch as this QE55Q80B (T-PTMDEUC-1722.1).
 
+## Step 10 – Home remap + autostart via CleanFrame only (recon stage, on the PC)
+
+Decision: Vetro's root is **not available on this TV's firmware**. Vetro's own docs say to assume no root on
+2022 TVs on 1722.0/1722.1, and a QN90B on 1722.1 failed; this TV is a QE55Q80B on T-PTMDEUC-1722.1. Firmware
+cannot be reverted. So Vetro's custom-launcher path (which needs root) is out, and we try the CleanFrame-only
+native route (Step 8 mechanism) instead: it runs as the SDK user over the existing SDB developer connection,
+without root. Whether Tizen 6.5 / 1722.1 still allows an SDK-user write of the Home operation, home app id and
+autostart flag is unknown, so the first step is read-only.
+
+**Stage A – read-only recon (no changes):** `scripts/native-home/recon.sh` is run on the TV from the PC with
+Claude Code. It only reads: SDK-user identity, firmware, Tizen version, .NET runtimes, the native libraries
+the helper needs, the relevant vconf keys (`db/appfw/home_appid`, `startup_appid`, `booting_appid_backup`,
+`db/first_screen/type`, `db/menu/smart_hub/ontvsetting/auto_start`), the CleanFrame package dir and the vconf
+store permissions. It changes nothing.
+
+Next stages are decided from the recon output and are NOT started yet:
+- Stage B: save the original values privately in `.local/` as the rollback baseline.
+- Stage C: build the helper for this firmware/app id and test **restore** before any apply.
+- Stage D: apply (Home operation + home app id + autostart), then physical checks (Home from a streaming app,
+  cold power-on, Samsung Home via CleanFrame's Samsung Home control).
+Restore the original values before ever uninstalling CleanFrame or changing its app id.
+
+Recon output and results will be recorded here by the Claude Code session on the PC (no IPs, DUID or other
+private values).
+
 ## Step 8 – Home button and power-on (planned, not started)
 
 Requested: the remote's Home button should open CleanFrame, and CleanFrame should open when the TV starts.
