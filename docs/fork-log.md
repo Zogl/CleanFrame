@@ -140,6 +140,41 @@ control-geometry check now expects four controls. `npm run check`, `npm run chec
 
 **To verify on the TV:** Art Mode is gone, Samsung Home opens Smart Hub.
 
+## Step 9 – "Sources" (HDMI inputs) in the control row (2026-12-11)
+
+Requested after deciding to run CleanFrame together with Vetro (Vetro handles Home button, autostart and
+root via its custom-launcher mode; CleanFrame stays the on-screen launcher). Vetro's launcher has immediate
+access to the TV's sources, and CleanFrame should have the same.
+
+CleanFrame already had full HDMI-input support in `app/device.js` (`sources`, `setSource`, `cancelSource`),
+but it was only reachable under Settings → Samsung → Inputs.
+
+**Change in `app/main.js`:**
+
+- The top-right control row now has a **Sources** control: Art Mode (Frame only) · All apps · **Sources** ·
+  Samsung Home · Settings. It opens the existing Inputs screen directly (`openInputs(true)`), lists the TV's
+  HDMI inputs and switches to one.
+- The Inputs screen's Back button now returns to Home when opened from the control row, and still returns to
+  Samsung when opened from Settings → Samsung → Inputs (`detailDest`). The Settings → Samsung → Inputs entry
+  stays.
+- Added a Sources icon.
+
+**Tests:** new browser section covers the control being present, opening the inputs screen, listing the
+discovered inputs and returning to Home; the control-geometry check now expects five controls. `npm run check`
+and `CLEANFRAME_PUBLIC_FONTS=1 npm run check:browser` passed (434 checks).
+
+**To verify on the TV:** the control row shows Sources; it lists the real HDMI inputs and switches to one.
+
+## Running with Vetro (plan)
+
+Decided: install Vetro (self-roots via Developer Mode on 127.0.0.1) and use its **custom launcher** mode to
+put `Du3XNYXC92.CleanFrame` on the Home key and on power-on. Vetro closes Samsung's Home process
+(`app_launcher -k`) after each Home press but never disables the package, so boot stays safe and Samsung Home
+is one press away (CleanFrame's Samsung Home control). This replaces the native-home helper below for Home and
+autostart. Vetro and CleanFrame are both MIT-licensed; no Vetro fork is needed because Vetro is used as
+published. A QN90B (QE55QN90BATXXH, 2022, Tizen 6.5, firmware T-PTMDEUC-1720.7) reports custom-launcher mode
+working — same generation and almost the same firmware branch as this QE55Q80B (T-PTMDEUC-1722.1).
+
 ## Step 8 – Home button and power-on (planned, not started)
 
 Requested: the remote's Home button should open CleanFrame, and CleanFrame should open when the TV starts.
