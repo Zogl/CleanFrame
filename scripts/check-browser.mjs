@@ -7,6 +7,8 @@ const KEY = 'cleanframe.home.v1';
 const PRIMARY = ['stremio', 'netflix', 'disneyplus', 'youtube', 'appletv', 'primevideo', 'abciview', 'sbs', 'applemusic'];
 const IDS = ['IkWsFHtOY9.Stremio', 'org.tizen.netflix-app', 'MCmYXNxgcu.DisneyPlus', '9Ur5IzDKqV.TizenYouTube', 'com.samsung.tv.aria-video', 'org.tizen.primevideo', 'mWK87Xghap.ABCiview', 'OyE7OuxlUi.SBSOnDemand', 'org.tizen.apple.apple-music'];
 const NAMES = ['Stremio', 'Netflix', 'Disney+', 'YouTube', 'Apple TV', 'Prime Video', 'ABC iview', 'SBS On Demand', 'Apple Music'];
+// Fork: Art Mode, All apps, Samsung Home, Settings (Art Mode shows when the model cannot be told).
+const UTIL_COUNT = 4;
 const EXTRA = 'AbCdEf1234.FamilyApp', SPOTIFY = 'rJeHak5zRg.Spotify';
 const UNSAFE_NAME = 'Family <img src=x onerror="window.__catalogXss=1"> & TV';
 const CATALOG = IDS.map((id, i) => ({ id, name: NAMES[i], show: true, iconPath: '' })).concat([
@@ -42,7 +44,7 @@ async function run(name, fn) {
 async function closePage() { if (current) { current.__closing = true; await current.close(); current = null; } }
 
 // Production still calls its unmodified device.js adapter.
-function installHarness({ seed, legacy, mock, catalog, minuteMs, catalogFailure, noFontAPI, storageFailure, currentAppId, initiallyHidden, pauseHiddenFrames, rejectDecode, inputUnavailable }) {
+function installHarness({ seed, legacy, mock, catalog, minuteMs, catalogFailure, noFontAPI, storageFailure, currentAppId, initiallyHidden, pauseHiddenFrames, rejectDecode, inputUnavailable, model, artApp }) {
   if (!sessionStorage.getItem('__cleanframe_seeded')) {
     if (seed !== undefined) localStorage.setItem('cleanframe.home.v1', typeof seed === 'string' ? seed : JSON.stringify(seed));
     if (legacy !== undefined) localStorage.setItem('cleanframe.shore.v1', typeof legacy === 'string' ? legacy : JSON.stringify(legacy));
@@ -98,6 +100,8 @@ function installHarness({ seed, legacy, mock, catalog, minuteMs, catalogFailure,
       }
     }
   };
+  if (model !== undefined) window.webapis = { productinfo: { getRealModel() { return model; } } };
+  if (artApp !== undefined) tizen.application.getAppInfo = id => { if (id === 'org.tizen.art-app' && artApp) return { id }; throw { name: 'NotFoundError' }; };
   if (!inputUnavailable) {
     __tv.inputRequests = []; __tv.sourceFailure = false; __tv.currentInput = 2;
     __tv.videoSources = { connected: [{ type: 'HDMI', number: 2 }], disconnected: [{ type: 'HDMI', number: 1 }, { type: 'HDMI', number: 3 }] };
@@ -348,7 +352,7 @@ try {
         await look({ bg: 'photo', layout, controls, focus: 'glass', font: 'manrope' }); await scene('home');
         if ((await call('where')).zone === 'util') await nav('back');
         await nav(layout === 'dock' ? 'up' : 'right');
-        await nav(...Array(3).fill(layout === 'dock' ? 'left' : 'up'));
+        await nav(...Array(UTIL_COUNT).fill(layout === 'dock' ? 'left' : 'up'));
         await current.waitForTimeout(180);
         const spacing = await current.evaluate(({ layout, controls }) => {
           const scale = document.getElementById('stage').getBoundingClientRect().width / 1920;
@@ -361,9 +365,9 @@ try {
           });
         }, { layout, controls });
         check(layout + '/' + controls + ' uses spacing between visible children at ' + width,
-          spacing.length === 3 && spacing.every(s => s.children === (controls === 'both' ? 2 : 1) && Math.abs(s.extraWidth - s.gap) < .5), spacing);
+          spacing.length === UTIL_COUNT && spacing.every(s => s.children === (controls === 'both' ? 2 : 1) && Math.abs(s.extraWidth - s.gap) < .5), spacing);
         const focused = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < UTIL_COUNT; i++) {
           if (i) await nav(layout === 'dock' ? 'right' : 'down');
           focused.push(await current.evaluate(() => {
             const button = document.querySelector('#utils .u.is-focus'), lens = document.querySelector('.ut-lens.is-current');
@@ -468,6 +472,22 @@ try {
     await closePage();
     await page({ catalogFailure: true });
     check('A failed catalogue read leaves Home unchanged', same((await stored()).dock, PRIMARY), (await stored()).dock);
+  });
+  await run('Fork: Art Mode only on The Frame; Samsung Home in the control row', async () => {
+    const utilsOf = () => current.evaluate(() => [...document.querySelectorAll('#utils .u')].map(b => b.dataset.action));
+    await page({ model: 'QE55Q80BATXXH', artApp: true });
+    check('Non-Frame model hides Art Mode even if the art app exists', same(await utilsOf(), ['util.apps', 'util.samsung', 'util.settings']), await utilsOf());
+    await act('util.samsung'); await current.waitForFunction(() => __tv.calls.length > 0);
+    check('Samsung Home opens Smart Hub', (await current.evaluate(() => __tv.calls.at(-1))).id === 'com.samsung.tv.csfs');
+    await closePage();
+    await page({ model: 'QE55LS03BAUXXN', artApp: false });
+    check('The Frame model keeps Art Mode', same(await utilsOf(), ['util.art', 'util.apps', 'util.samsung', 'util.settings']), await utilsOf());
+    await closePage();
+    await page({ model: 'SMART-TV', artApp: false });
+    check('Unreadable model without the art app hides Art Mode', !(await utilsOf()).includes('util.art'), await utilsOf());
+    await closePage();
+    await page({ model: '', artApp: true });
+    check('Unreadable model with the art app keeps Art Mode', (await utilsOf()).includes('util.art'), await utilsOf());
   });
   await run('Real catalogue and native launch boundary', async () => {
     await page(); await library();

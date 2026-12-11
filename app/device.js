@@ -116,6 +116,21 @@
     } catch (err) { finish(failure(err)); }
   }
   function home(done) { launchApp('com.samsung.tv.csfs', done); }
+  /* Fork: is this TV a Samsung The Frame? true/false, or null when it cannot be told (browser preview).
+     A readable Samsung model code decides (The Frame codes contain LS0x, e.g. QE55LS03B). Otherwise the
+     presence of Samsung's Art Mode app decides. Synchronous so Home renders once, without flicker. */
+  function frame() {
+    var model = '', a = api();
+    try { if (window.webapis && window.webapis.productinfo) model = window.webapis.productinfo.getRealModel() || window.webapis.productinfo.getModel() || ''; } catch (err) { model = ''; }
+    if (!model) {
+      try { if (window.tizen && tizen.systeminfo) model = tizen.systeminfo.getCapability('http://tizen.org/system/model_name') || ''; } catch (err) { model = ''; }
+    }
+    model = String(model);
+    if (/LS0\d/i.test(model)) return true;
+    if (/^[A-Z]{0,4}\d{2}[A-Z]{1,3}\d{0,4}[A-Z]{0,4}/i.test(model) && /\d{2}/.test(model)) return false;
+    if (!a || typeof a.getAppInfo !== 'function') return null;
+    try { return !!a.getAppInfo('org.tizen.art-app'); } catch (err) { return false; }
+  }
   function settings(done) { launchApp('com.samsung.tv.coba.setting', done); }
   function apps(done) {
     if (!api()) { unavailable(done); return; }
@@ -139,5 +154,5 @@
       }, function (err) { finish(failure(err)); });
     } catch (err) { finish(failure(err)); }
   }
-  window.FrameDevice = { launch: launch, launchApp: launchApp, art: art, home: home, settings: settings, apps: apps, sources: sources, setSource: setSource, cancelSource: cancelSource };
+  window.FrameDevice = { launch: launch, launchApp: launchApp, art: art, home: home, frame: frame, settings: settings, apps: apps, sources: sources, setSource: setSource, cancelSource: cancelSource };
 }());

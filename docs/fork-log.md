@@ -115,6 +115,47 @@ was run from the system Chrome because the Playwright download host was not reac
 
 **To verify on the TV:** after updating, Home shows only installed apps.
 
+## Step 7 – Art Mode only on The Frame, Samsung Home in the control row (2026-12-11)
+
+The Q80B has no Art Mode, so the upstream "Art Mode" control did nothing useful. The route back to
+Samsung's own launcher (Smart Hub, app `com.samsung.tv.csfs`) was only reachable through
+Settings → Samsung.
+
+**Change in `app/device.js`:** new `FrameDevice.frame()` decides whether the TV is a The Frame:
+
+1. Read the model code (`webapis.productinfo` when present, otherwise
+   `tizen.systeminfo.getCapability('http://tizen.org/system/model_name')`).
+2. A model code containing `LS0x` (e.g. QE55LS03B, QA55LS03D, UE55LS03N) is a Frame; any other readable
+   Samsung model code (e.g. QE55Q80BATXXH) is not.
+3. If no usable model code is available, the presence of Samsung's Art Mode app (`org.tizen.art-app`)
+   decides. In the browser preview the answer is unknown and Art Mode stays visible.
+
+**Change in `app/main.js`:** the control row (top right) is now Art Mode (Frame only) · All apps ·
+**Samsung Home** · Settings. Samsung Home launches Smart Hub. The existing entry under Settings → Samsung
+stays.
+
+**Tests:** new browser section covers non-Frame, Frame and both fallback cases and the Smart Hub launch; the
+control-geometry check now expects four controls. `npm run check`, `npm run check:tools` and
+`CLEANFRAME_PUBLIC_FONTS=1 npm run check:browser` passed (430 checks).
+
+**To verify on the TV:** Art Mode is gone, Samsung Home opens Smart Hub.
+
+## Step 8 – Home button and power-on (planned, not started)
+
+Requested: the remote's Home button should open CleanFrame, and CleanFrame should open when the TV starts.
+Samsung offers no setting for this. It needs the undocumented native change in `scripts/native-home/`,
+which sets the Home operation, the Home app setting and autostart **together**. Status and constraints:
+
+- The helper is guarded to the upstream reference firmware and app ID; it must be adapted to this TV's
+  firmware and to `Du3XNYXC92.CleanFrame`.
+- Comparable owner reports exist for Tizen 6.5 (firmware 1720.7: AU8000, 2022 Frame) and for an
+  Apps2Samsung-signed build (S85F). See `docs/compatibility.md`.
+- It needs a local developer connection (SDB) from the computer registered in Developer Mode. The cloud
+  workspace used for Steps 1–7 cannot reach the TV.
+- Order of work: read-only query → save the original values privately → test restore → apply → physical
+  checks (Home from a streaming app, cold power-on, Samsung Home escape).
+- **Restore the original values before uninstalling CleanFrame or changing its app ID.**
+
 ## Deliberately not done
 
 - **No change to the native Home button or startup behaviour.** The helper in `scripts/native-home/` is tied
